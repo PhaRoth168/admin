@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ផ្ទាំងគ្រប់គ្រង (Admin Dashboard)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Hanuman:wght@400;700&family=Khmer&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Hanuman', 'Khmer', sans-serif; }</style>
+</head>
+<body class="bg-slate-100 text-slate-900 pt-4">
+
+    <nav class="bg-slate-900 text-white shadow-md fixed top-0 left-0 right-0 z-50 py-4 px-4 md:px-6 border-b border-slate-800 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <span class="text-xl md:text-2xl">🏛️</span>
+            <div>
+                <h2 class="font-bold text-sm md:text-lg leading-tight">ប្រព័ន្ធការពារកុមារ</h>
+                <p class="text-[10px] md:text-xs text-slate-400">ផ្ទាំងគ្រប់គ្រង</p>
+            </div>
+        </div>
+        <button onclick="loadReports()" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-500 transition">
+            🔄 ទាញទិន្នន័យពី Cloud
+        </button>
+    </nav>
+
+    <main class="container mx-auto pt-24 px-4 md:px-6 pb-16">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-8">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 border-l-4 border-l-red-500">
+                <p class="text-xs md:text-sm font-medium text-slate-500">🔴 ករណីថ្មីមិនទាន់ចាត់ការ</p>
+                <h3 id="stat-new" class="text-2xl md:text-3xl font-bold text-red-600 mt-1">0 ករណី</h3>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 border-l-4 border-l-yellow-500">
+                <p class="text-xs md:text-sm font-medium text-slate-500">🟡 កំពុងចាត់វិធានការ</p>
+                <h3 id="stat-progress" class="text-2xl md:text-3xl font-bold text-yellow-600 mt-1">0 ករណី</h3>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 border-l-4 border-l-green-500 sm:col-span-2 lg:col-span-1">
+                <p class="text-xs md:text-sm font-medium text-slate-500">🟢 បានចាត់ការរួចរាល់</p>
+                <h3 id="stat-resolved" class="text-2xl md:text-3xl font-bold text-green-600 mt-1">0 ករណី</h3>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+            <div class="p-4 md:p-6 bg-slate-50 border-b border-slate-200">
+                <h3 class="font-bold text-base md:text-xl text-slate-800">📥 ប្រអប់ទទួលទិន្នន័យរាយការណ៍ (Live Cloud Inbox)</h3>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[700px]">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 uppercase text-[11px] font-bold border-b border-slate-200">
+                            <th class="p-4">កាលបរិច្ឆេទ/ម៉ោងកែប្រែ</th>
+                            <th class="p-4">ប្រភេទបទល្មើស</th>
+                            <th class="p-4">ទីតាំងកើតហេតុ</th>
+                            <th class="p-4">ស្ថានភាពបច្ចុប្បន្ន</th>
+                            <th class="p-4 text-center">ជម្រើសបញ្ជាការងារ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="text-xs md:text-sm">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ភ្ជាប់ជាមួយ Supabase របស់បងរួចរាល់
+        const SUPABASE_URL = "https://dgcwputfzsviybvwmpck.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_5Vv56kqna4Jc8o18qmZRkQ_rUPpIvHG";
+
+        // មុខងារទាញយកទិន្នន័យពី Cloud Supabase
+        async function loadReports() {
+            const tableBody = document.getElementById('table-body');
+            tableBody.innerHTML = ""; 
+            
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/reports?order=id.desc`, {
+                    headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+                });
+                const reports = await res.json();
+
+                let countNew = 0; let countProgress = 0; let countResolved = 0;
+
+                if (!reports || reports.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-400">មិនទាន់មានទិន្នន័យរាយការណ៍នៅលើ Cloud នៅឡើយទេ...</td></tr>`;
+                    return;
+                }
+
+                reports.forEach((report) => {
+                    if (report.status.includes('🔴')) countNew++;
+                    if (report.status.includes('🟡')) countProgress++;
+                    if (report.status.includes('🟢')) countResolved++;
+
+                    let statusBadge = "";
+                    if (report.status.includes('🔴')) {
+                        statusBadge = `<span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-full text-[10px] font-bold">${report.status}</span>`;
+                    } else if (report.status.includes('🟡')) {
+                        statusBadge = `<span class="bg-yellow-100 text-yellow-800 px-2.5 py-1 rounded-full text-[10px] font-bold">${report.status}</span>`;
+                    } else {
+                        statusBadge = `<span class="bg-green-100 text-green-800 px-2.5 py-1 rounded-full text-[10px] font-bold">${report.status}</span>`;
+                    }
+
+                    const row = document.createElement('tr');
+                    row.className = "border-b border-slate-100 hover:bg-slate-50 font-medium";
+                    row.innerHTML = `
+                        <td class="p-4 text-slate-500 font-bold text-xs">${report.time}</td>
+                        <td class="p-4 text-slate-800">${report.type}</td>
+                        <td class="p-4 text-slate-600">${report.location}</td>
+                        <td class="p-4">${statusBadge}</td>
+                        <td class="p-4 text-center flex justify-center gap-1.5">
+                            <button onclick="updateStatus(${report.id}, '🟡 កំពុងចាត់វិធានការ')" class="bg-yellow-500 hover:bg-yellow-600 text-white text-[10px] px-2.5 py-1.5 rounded-lg font-bold transition">🟡 ចាត់ការ</button>
+                            <button onclick="updateStatus(${report.id}, '🟢 បានចាត់ការរួចរាល់')" class="bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] px-2.5 py-1.5 rounded-lg font-bold transition">🟢 រួចរាល់</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+                document.getElementById('stat-new').innerText = `${countNew} ករណី`;
+                document.getElementById('stat-progress').innerText = `${countProgress} ករណី`;
+                document.getElementById('stat-resolved').innerText = `${countResolved} ករណី`;
+
+            } catch (error) {
+                console.log("Error fetching admin reports", error);
+            }
+        }
+
+        // មុខងារកែប្រែស្ថានភាពករណី និងចាប់ម៉ោងជាក់ស្តែងនៅលើ Cloud
+        async function updateStatus(id, newStatus) {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const timeStr = `បានកែប្រែម៉ោង ${hours}:${minutes}`;
+
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/reports?id=eq.${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` },
+                body: JSON.stringify({ status: newStatus, time: timeStr })
+            });
+
+            if (res.ok) {
+                loadReports(); 
+            } else {
+                alert("មិនអាចកែប្រែស្ថានភាពនៅលើ Cloud បានទេ!");
+            }
+        }
+
+        window.onload = loadReports;
+    </script>
+    <footer class="bg-slate-900 text-white mt-16 border-t-4 border-emerald-600">
+        <div class="container mx-auto px-4 md:px-6 py-10">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center border-b border-slate-800 pb-6">
+                <div>
+                    <h4 class="text-base font-bold text-emerald-400 mb-1">🛠️ ប្រព័ន្ធការពារកុមារ (Admin Dashboard)</h4>
+                    <p class="text-xs text-slate-400 max-w-sm leading-relaxed">
+                        ទំព័រគ្រប់គ្រង និងត្រួតពិនិត្យរបាយការណ៍សន្តិសុខកុមារ 
+                    </p>
+                </div>
+                <div class="bg-slate-800/60 p-5 rounded-xl border border-slate-700/60 md:justify-self-end w-full max-w-md">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-blue-400 mb-2">🎯 ព័ត៌មានគម្រោង</h4>
+                    <div class="space-y-1.5 text-xs text-slate-300">
+                        <p>👨‍💻 <strong>បង្កើតដោយ៖</strong> យុវសិស្ស <span class="text-white font-bold">ផា សត្យារដ្ឋ</span></p>
+                        <p>🏫 <strong>ថ្នាក់៖</strong> ១១P២ នៃវិទ្យាល័យព្រែកលៀប</p>
+                        <p>👨‍🏫 <strong>ដឹកនាំដោយ៖</strong> លោកគ្រូ <span class="text-white font-bold">សី ទីឃាយុ</span></p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="pt-6 flex flex-col sm:flex-row justify-between items-center text-[11px] text-slate-500 gap-2">
+                <p>© ២០២៦ រក្សាសិទ្ធិគ្រប់យ៉ាងដោយយុទ្ធនាការការពារកុមារ និងសន្តិភាព</p>
+
+            </div>
+        </div>
+    </footer>
+</body>
+</html>
